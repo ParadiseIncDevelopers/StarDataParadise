@@ -1,6 +1,6 @@
 {
   "product": "StarDataParadise Workbench",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "channel": "stable",
   "prerelease": false,
   "classic_base": "8.0.47",

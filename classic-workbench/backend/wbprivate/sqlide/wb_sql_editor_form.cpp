@@ -223,29 +223,18 @@ void SqlEditorForm::report_connection_failure(const std::string &error, const db
   mforms::App::get()->set_status_text(_("Could not connect to target database."));
 
   if (error.find("exceeded the 'max_user_connections' resource") != std::string::npos) {
-    mforms::Utilities::show_error(_("Could not Connect to Database Server"),
-                                  base::strfmt("%s\n\nStarDataParadise requires at least 2 connections to the server, "
-                                               "one for management purposes and another for user queries.",
-                                               error.c_str()),
-                                  "OK");
+    mforms::Utilities::show_error(_("Cannot Connect to Database Server"),
+                                  error + "\n\n" + _("StarDataParadise requires at least two server connections: one for management and one for queries."),
+                                  _("Close"));
     return;
   }
 
-  message =
-    "Your connection attempt failed for user '%user%' to the MySQL server at %server%:%port%:\n  %error%\n"
-    "\n"
-    "Please:\n"
-    "1 Check that MySQL is running on address %server%\n"
-    "2 Check that MySQL is reachable on port %port% (note: 3306 is the default, but this can be changed)\n"
-    "3 Check the user %user% has rights to connect to %server% from your address (MySQL rights define what clients can "
-    "connect to the server and from which machines) \n"
-    "4 Make sure you are both providing a password if needed and using the correct password for %server% connecting "
-    "from the host address you're connecting from";
-
-  message = base::replaceString(message, "%user%", target->parameterValues().get_string("userName"));
-  message = base::replaceString(message, "%port%", target->parameterValues().get("port").toString());
-  message = base::replaceString(message, "%server%", target->parameterValues().get_string("hostName", "localhost"));
-  message = base::replaceString(message, "%error%", error);
+  const std::string user = target->parameterValues().get_string("userName");
+  const std::string host = target->parameterValues().get_string("hostName", "localhost");
+  const std::string port = target->parameterValues().get("port").toString();
+  message = base::strfmt(_("Connection failed for user '%s' at %s:%s."), user.c_str(), host.c_str(), port.c_str());
+  message += "\n\n" + std::string(_("Error details:")) + "\n" + error;
+  message += "\n\n" + std::string(_("Check the server address and port, user permissions, password, and TLS settings."));
 
   logError("%s", (message + '\n').c_str());
   mforms::Utilities::show_error(_("Cannot Connect to Database Server"), message, _("Close"));
@@ -260,18 +249,16 @@ void SqlEditorForm::report_connection_failure(const grt::server_denied &info, co
 
   mforms::App::get()->set_status_text(_("Connection restricted"));
 
-  message = "Your connection attempt failed for user '";
-  message += target->parameterValues().get_string("userName");
-  message += "' from your host to server at "; //%server%:%port%\n";
-  message += target->parameterValues().get_string("hostName", "localhost");
-  message += ":";
-  message += target->parameterValues().get("port").toString() + "\n";
+  const std::string user = target->parameterValues().get_string("userName");
+  const std::string host = target->parameterValues().get_string("hostName", "localhost");
+  const std::string port = target->parameterValues().get("port").toString();
+  message = base::strfmt(_("Connection failed for user '%s' at %s:%s."), user.c_str(), host.c_str(), port.c_str()) + "\n";
   if (info.errNo == 3159)
-    message += "Only connections with enabled SSL support are accepted.\n";
+    message += std::string(_("Only connections with TLS enabled are accepted.")) + "\n";
   else if (info.errNo == 3032)
-    message += "The server is in super-user mode and does not accept any other connection.\n";
+    message += std::string(_("The server is in super-user mode and does not accept other connections.")) + "\n";
 
-  message += "\nThe server response was:\n";
+  message += "\n" + std::string(_("Server response:")) + "\n";
   message += info.what();
 
   mforms::Utilities::show_error(_("Cannot Connect to Database Server"), message, _("Close"));

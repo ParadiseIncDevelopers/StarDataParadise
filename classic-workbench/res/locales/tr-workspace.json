@@ -425,5 +425,15 @@
   "Connector": "İstemci",
   "Could not connect, server may not be running.": "Bağlanılamadı - sunucu çalışmıyor olabilir.",
   "Could not connect, server is in offline mode.": "Bağlanılamadı - sunucu çevrimdışı.",
-  "Get connection information": "Bağlantı bilgilerini al"
+  "Get connection information": "Bağlantı bilgilerini al",
+  "Cannot Connect to Database Server": "Veritabanı sunucusuna bağlanılamadı",
+  "Could not connect to target database.": "Hedef veritabanına bağlanılamadı.",
+  "Connection restricted": "Bağlantı kısıtlandı",
+  "Connection failed for user '%s' at %s:%s.": "'%s' kullanıcısı için %s:%s adresine bağlantı kurulamadı.",
+  "Server response:": "Sunucu yanıtı:",
+  "Error details:": "Hata ayrıntısı:",
+  "Check the server address and port, user permissions, password, and TLS settings.": "Sunucu adresini ve portunu, kullanıcı yetkilerini, parolayı ve TLS ayarlarını kontrol edin.",
+  "StarDataParadise requires at least two server connections: one for management and one for queries.": "StarDataParadise, biri yönetim diğeri sorgular için en az iki sunucu bağlantısı gerektirir.",
+  "Only connections with TLS enabled are accepted.": "Yalnızca TLS etkin olan bağlantılar kabul edilir.",
+  "The server is in super-user mode and does not accept other connections.": "Sunucu süper kullanıcı modunda ve diğer bağlantıları kabul etmiyor."
 }

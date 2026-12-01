@@ -1,5 +1,11 @@
 # Classic sürüm notları
 
+## v0.4.1 - Bağlantı hata mesajı
+
+Bağlantı hatası penceresindeki eski ürün adı ve sabit varsayılan port ifadesi
+düzeltilir. Gerçek bağlantı hedefi ve teknik hata ayrıntıları korunur; kayıtlı
+profil, TLS doğrulaması ve seçilmiş sunucu portu değiştirilmez.
+
 ## v0.4.0 - HIST çalışma alanı
 
 Sorgu geçmişinin yanındaki HIST düğmesi bağlı sunucunun revizyonlarını açar.

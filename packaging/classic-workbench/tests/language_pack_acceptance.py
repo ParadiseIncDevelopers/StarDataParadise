@@ -27,6 +27,26 @@ def language_module(language="tr", directory=LOCALES):
 
 
 class LanguagePackAcceptance(unittest.TestCase):
+    def test_connection_failure_uses_selected_endpoint_and_translated_guidance(self):
+        source = (ROOT / 'classic-workbench/backend/wbprivate/sqlide/wb_sql_editor_form.cpp').read_text(encoding='utf-8')
+        block = source.split('void SqlEditorForm::report_connection_failure(', 1)[1].split('SqlEditorForm::SqlEditorForm(', 1)[0]
+        self.assertNotIn('MySQL server', block)
+        self.assertNotIn('3306', block)
+        self.assertIn('target->parameterValues().get("port").toString()', block)
+        self.assertIn(' + error;', block)
+        self.assertIn('message += info.what();', block)
+        title = 'Cannot Connect to Database Server'
+        template = "Connection failed for user '%s' at %s:%s."
+        guidance = 'Check the server address and port, user permissions, password, and TLS settings.'
+        for locale in ('tr', 'en'):
+            language = language_module(locale)
+            message = language.tr(template) % ('user%port%', 'fixture.invalid', '41754')
+            self.assertIn('user%port%', message)
+            self.assertIn('fixture.invalid:41754', message)
+            self.assertNotIn('3306', message)
+            self.assertNotIn('MySQL', message + language.tr(guidance) + language.tr(title))
+        self.assertEqual(language_module('tr').tr(title), 'Veritabanı sunucusuna bağlanılamadı')
+
     def test_english_source_wins_over_reverse_catalog_alias(self):
         with tempfile.TemporaryDirectory() as folder:
             directory = Path(folder)
