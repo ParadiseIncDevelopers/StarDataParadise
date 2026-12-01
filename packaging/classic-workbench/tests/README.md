@@ -81,10 +81,11 @@ bağlanılmaz.
 python -B packaging/classic-workbench/tests/workspace_hist_acceptance.py --runtime <Workbench-paket-dizini> --mysqld <HIST-mysqld.exe> --basedir <Server-paket-dizini> --output out/hist-release/workbench-hist.json
 ```
 
-Kabul geçici bir TLS sunucusu ve ayrı Workbench profili açar. Kayıtlı bağlantı
+Kabul yerel ROW/GTID günlüğü açık geçici bir TLS sunucusu ve ayrı Workbench profili açar. Kayıtlı bağlantı
 portuna dokunmaz. HIST düğmesinin çağırdığı gerçek GRT girişinden sayfayı açar,
 revizyonun ebeveynini ve değişen sütun değerlerini karşılaştırır. Geri alma ve
 satır yükleme penceresindeki onay testte verilir. Planlar Workbench'in aynı
 ana bağlantısında sunucuya uygulanır ve son satır bağımsız CLI ile de okunur.
+Güvenli güncelleme ayarı uygulama öncesinde ve sonrasında doğrulanır.
 `workspace_gui_probe.py` ayrıca yerel Cairo ağacını ve çakışma halinde pasif
 uygulama düğmesini, hazırlanmış metadata ile, sunucuya yazmadan sınar.

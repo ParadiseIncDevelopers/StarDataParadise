@@ -29,8 +29,11 @@ def main():
 
     with fixture.scratch('workbench-hist') as root:
         cert = backend_certificate(MIGRATION / 'toolchain/openssl-firedaemon/x64/bin/openssl.exe', root, 'cert')
-        with fixture.disposable(root / 'server', tls_dir=cert, bootstrap=bootstrap,
-                                server_options=('--sdp-hist-sql=ON', '--sdp-hist-schemas=fixture_hist')) as instance:
+        options = ('--sdp-hist-sql=ON', '--sdp-hist-schemas=fixture_hist', '--sdp-hist-local-binlog=ON',
+                   f'--log-bin={root / "log"}', '--gtid-mode=ON', '--enforce-gtid-consistency=ON')
+        with fixture.disposable(root / 'server', tls_dir=cert, bootstrap=bootstrap, server_options=options) as instance:
+            require(query(instance, 'SELECT @@log_bin,@@gtid_mode,@@binlog_format') == '1\tON\tROW',
+                    'Expected the local ROW/GTID profile used by Workbench')
             execute(instance, """CREATE SCHEMA fixture_hist;
                 CREATE TABLE fixture_hist.items(id BIGINT PRIMARY KEY,n INT) ENGINE=InnoDB;
                 CREATE USER ui_viewer@localhost IDENTIFIED BY '' REQUIRE SSL;
@@ -43,13 +46,17 @@ def main():
             """)
             server_uuid, port = query(instance, 'SELECT @@server_uuid,@@port').split('\t')
             last = json.loads(query(instance, 'HIST LAST;'))
-            profile = root / 'profile'; profile.mkdir()
+            profile = root / 'profile'
+            profile.mkdir()
+            temporary = root / 'tmp'
+            temporary.mkdir()
             result = root / 'result.json'
             config = root / 'config.json'
             config.write_text(json.dumps(dict(fixture='sdp-workspace-release-v1', uuid=server_uuid,
                 port=int(port), result=str(result), profile=str(profile), ca=str(cert / 'ca.pem'),
                 row_id=last['changes'][0]['row_id'])), encoding='utf-8')
             environment = {k: v for k, v in os.environ.items() if k.upper() in ENVIRONMENT}
+            environment.update(TEMP=str(temporary), TMP=str(temporary))
             environment['SDP_WORKSPACE_LIVE_CONFIG'] = str(config)
             environment['PATH'] = str(runtime) + os.pathsep + environment.get('PATH', '')
             command = [str(runtime / 'StarDataParadise.exe'), '--configdir=' + str(profile)]
