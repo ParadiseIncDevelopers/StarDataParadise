@@ -1,4 +1,4 @@
-"""Native Classic AI and SQL workspaces for StarDataParadise."""
+"""Native Classic AI, SQL and HIST workspaces for StarDataParadise."""
 import json
 import math
 
@@ -14,6 +14,7 @@ from sdp_workspace_backend import (CATALOGS, WorkspaceBackend, conversation_crea
 from sdp_workspace_backend import model_registration, model_worker_binding, run_statement, store_windows_credential
 from sdp_workspace_backend import action_prepare, action_statement, tool_action_prepare
 from sdp_workspace_backend import definition_text, object_edit_sql
+from sdp_workspace_backend import capability_enabled, history_fields, history_id
 
 ModuleInfo = DefineModule(name='SdpWorkspace', author='StarDataParadise', version='1.0')
 _views = []
@@ -173,6 +174,72 @@ class Diagram(mforms.PyDrawBox):
                 self.label(c, item['time'], xx - 10, 90, False, 26)
         else:
             raise ValueError('Diyagram türü geçersiz.')
+
+
+class RevisionGraph(Diagram):
+    row_height = 68
+
+    def __init__(self, callback):
+        super().__init__('history', callback)
+        self.lane_width = 76
+        self.head = None
+
+    def update(self, nodes, head=None):
+        self.data, self.head, self.selected = nodes, head, None
+        self.lane_width = max(76, 38 + 18 * max((node['lane'] for node in nodes), default=0))
+        self.set_size(self.lane_width + 530, max(130, len(nodes) * self.row_height + 12))
+        self.set_needs_repaint()
+
+    def point(self, node, index):
+        return 22 + node['lane'] * 18, 36 + index * self.row_height
+
+    def repaint(self, cr, x, y, w, h):
+        c = Context(cr)
+        c.set_source_rgb(.97, .98, .98); c.paint()
+        if not self.data:
+            self.label(c, 'Bu sunucuda henüz görüntülenecek revizyon yok.', 14, 32)
+            return
+        positions = {node['id']: self.point(node, index) for index, node in enumerate(self.data)}
+        for index, node in enumerate(self.data):
+            yy = positions[node['id']][1]
+            selected = node['id'] == self.selected
+            self.rect(c, self.lane_width - 10, yy - 25, 516, 59, selected)
+
+        c.set_line_width(2)
+        for node in self.data:
+            xx, yy = positions[node['id']]
+            color = self.colors[node['lane'] % len(self.colors)]
+            c.set_source_rgb(*color)
+            for parent in node['parents']:
+                if parent in positions:
+                    px, py = positions[parent]
+                    midpoint = (yy + py) / 2
+                    c.move_to(xx, yy); c.curve_to(xx, midpoint, px, midpoint, px, py); c.stroke()
+                else:
+                    c.move_to(xx, yy + 8); c.line_to(xx, yy + 25); c.stroke()
+
+        for node in self.data:
+            xx, yy = positions[node['id']]
+            raw = node['raw']
+            c.set_source_rgb(*self.colors[node['lane'] % len(self.colors)])
+            c.arc(xx, yy, 7 if node['id'] == self.head else 5, 0, 2 * math.pi); c.fill()
+            branch = raw.get('branch_name') or raw.get('branch') or ''
+            head = ' HEAD' if node['id'] == self.head else ''
+            kind = {'commit': 'Commit', 'revert': 'Geri alma', 'restore': 'Geri yükleme',
+                    'merge': 'Birleştirme'}.get(raw.get('kind'), raw.get('kind', ''))
+            self.label(c, f"{node['id'][:10]}{head} - {kind} - {branch}", self.lane_width, yy - 7, True)
+            self.label(c, f"{raw.get('actor', '')} - {raw.get('committed_at', '')} - {raw.get('change_count', 0)} değişiklik",
+                       self.lane_width, yy + 11)
+            summary = raw.get('summary') or ('Önceki revizyon yüklenen aralığın dışında'
+                                        if any(parent not in positions for parent in node['parents']) else '')
+            self.label(c, str(summary).replace('\n', ' '), self.lane_width, yy + 28)
+
+    def mouse_click(self, pressed, x, y):
+        index = int((y - 8) // self.row_height)
+        if pressed == 0 and 0 <= index < len(self.data):
+            node = self.data[index]
+            self.selected = node['id']; self.set_needs_repaint()
+            self.callback(node)
 
 
 class WorkspacePage(ToolPage):
@@ -731,8 +798,176 @@ class ApprovalPage(WorkspacePage):
         self.invalidate_action()
 
 
+class HistoryPlanDialog(mforms.Form):
+    def __init__(self, title, document, allow_apply):
+        super().__init__(mforms.Form.main_form(), mforms.FormDialogFrame)
+        self.set_title(title)
+        content = box(); content.set_padding(12)
+        content.add(mforms.newLabel('Hedef revizyon - ' + str(document.get('target_revision', ''))), False, True)
+        content.add(mforms.newLabel('Plan - ' + str(document.get('plan_id', ''))), False, True)
+        content.add(mforms.newLabel('Geçerlilik - ' + str(document.get('expires_at', 'Sunucu belirler'))), False, True)
+        fields = history_fields(document.get('changes', []), 'expected', 'desired')
+        tabs = mforms.newTabView(mforms.TabViewClassic)
+        tabs.add_page(table([('Nesne', 150), ('Satır', 150), ('Sütun', 100),
+                             ('Güncel', 150), ('Hedef', 150)], fields), 'Sütun farkları')
+        conflicts = document.get('conflicts', [])
+        tabs.add_page(text(pretty(conflicts), True), 'Çakışmalar (%s)' % len(conflicts))
+        tabs.add_page(text(pretty(document), True), 'Plan ayrıntısı')
+        if conflicts:
+            tabs.set_active_tab(1)
+        content.add(tabs, True, True)
+        label = 'Çakışan plan uygulanamaz.' if conflicts else 'Sunucu, yazmadan önce planı ve güncel satırları yeniden doğrular.'
+        content.add(mforms.newLabel(label), False, True)
+        actions = box(True)
+        self.apply = button('Planı uygula', lambda: None)
+        self.apply.set_enabled(allow_apply and not conflicts and bool(document.get('changes')))
+        self.cancel = button('Vazgeç', lambda: None)
+        actions.add_end(self.apply, False, False); actions.add_end(self.cancel, False, False)
+        content.add(actions, False, False)
+        self.set_content(content); self.set_size(900, 510)
+
+    def accepted(self):
+        self.center()
+        return self.run_modal(self.apply, self.cancel)
+
+
+class HistoryPage(WorkspacePage):
+    title = 'HIST - İşlem geçmişi'
+    description = 'Sunucuda commit edilmiş değişiklikler'
+
+    def __init__(self, owner):
+        super().__init__(owner)
+        self.actions_per_row = 2
+        self.field('limit', 'Revizyon sayısı', '100', ['25', '100', '250'])
+        self.field('revision', 'Revizyon')
+        self.field('base', 'Fark başlangıcı')
+        self.snapshot = {}
+        self.nodes = []
+        self.change_rows = []
+        self.action('Yenile', self.refresh)
+        self.inspect_button = self.action('Revizyonu incele', self.inspect)
+        self.diff_button = self.action('Sütun farklarını gör', self.diff)
+        self.base_button = self.action('Başlangıç olarak seç', self.select_base)
+        self.revert_button = self.action('Geri almayı önizle', lambda: self.preview('REVERT'))
+        self.restore_button = self.action('Satır yüklemeyi önizle', self.restore)
+        self.graph = RevisionGraph(self.choose_revision)
+        self.result_tabs.add_page(scrolled(self.graph), 'Revizyon ağacı')
+        self.change_box = box()
+        self.result_tabs.add_page(self.change_box, 'Sütun farkları')
+        self.result_tabs.set_active_tab(2)
+        self.update_actions(False)
+
+    def update_actions(self, available):
+        for control in (self.inspect_button, self.diff_button, self.base_button):
+            control.set_enabled(available)
+        can_preview = available and capability_enabled(self.backend.capabilities, 'hist_revert_v1')
+        for control in (self.revert_button, self.restore_button):
+            control.set_enabled(can_preview)
+
+    def refresh(self):
+        self.update_actions(False)
+        self.snapshot = {}; self.nodes = []; self.change_rows = []
+        self.graph.update([])
+        if self.grid is not None:
+            self.grid_box.remove(self.grid)
+            self.grid = None
+        if hasattr(self, 'change_grid'):
+            self.change_box.remove(self.change_grid)
+            del self.change_grid
+        self.fields['revision'].set_value('')
+        self.fields['base'].set_value('')
+        self.backend.refresh_capabilities()
+        if not capability_enabled(self.backend.capabilities, 'hist_v1'):
+            self.status.set_text('Bu bağlantıdaki sunucuda HIST etkin değil.')
+            self.details.set_value('HIST açıldığında bu ekranda sunucu revizyonları listelenir.')
+            self.result_tabs.set_active_tab(1)
+            return
+        self.snapshot, self.nodes = self.backend.history_snapshot(int(self.value('limit')))
+        from sdp_tools_backend import Rows
+        self.show_rows(Rows([(node['id'], node['raw'].get('kind'), node['raw'].get('branch'),
+                              node['raw'].get('actor'), node['raw'].get('committed_at')) for node in self.nodes],
+                            ['Revizyon', 'İşlem', 'Dal', 'Kullanıcı', 'Saat']))
+        self.graph.update(self.nodes, self.snapshot.get('head'))
+        if self.nodes:
+            self.choose_revision(self.nodes[0])
+        self.result_tabs.set_active_tab(2)
+        self.update_actions(bool(self.nodes))
+        branch = self.snapshot.get('branch_name') or self.snapshot.get('branch') or 'main'
+        self.status.set_text(f'{branch} - {len(self.nodes)} revizyon')
+
+    def choose_revision(self, node):
+        self.change_rows = []
+        self.fields['revision'].set_value(node['id'])
+        self.graph.selected = node['id']; self.graph.set_needs_repaint()
+        self.details.set_value(pretty(node['raw']))
+
+    def selection_changed(self):
+        node = self.grid.get_selected_node() if self.grid else None
+        if node and int(node.get_tag()) < len(self.nodes):
+            self.choose_revision(self.nodes[int(node.get_tag())])
+
+    def select_base(self):
+        self.fields['base'].set_value(history_id(self.value('revision'))[1:-1])
+        self.status.set_text('Fark başlangıcı seçildi. Ağacın üstünden hedef revizyonu seçin.')
+
+    def display_changes(self, document):
+        changes = document.get('changes', [])
+        self.change_rows = history_fields(changes)
+        if hasattr(self, 'change_grid'):
+            self.change_box.remove(self.change_grid)
+        self.change_grid = table([('Nesne', 145), ('Satır kimliği', 155), ('Sütun', 110),
+                                  ('Önceki değer', 160), ('Sonraki değer', 160)], self.change_rows)
+        self.change_box.add(self.change_grid, True, True)
+        self.details.set_value(pretty(document))
+        self.status.set_text('%s satır değişikliği - %s sütun farkı' % (len(changes), len(self.change_rows)))
+        self.result_tabs.set_active_tab(3 if changes else 1)
+
+    def inspect(self):
+        self.display_changes(self.backend.history_query('HIST SHOW %s;' % history_id(self.value('revision'))))
+
+    def diff(self):
+        target = history_id(self.value('revision'))
+        base = self.value('base')
+        if not base:
+            node = next((node for node in self.nodes if node['id'] == target[1:-1]), None)
+            parents = node['parents'] if node else []
+            base = parents[0] if parents else '0'
+        start = "'0'" if base == '0' else history_id(base)
+        self.display_changes(self.backend.history_query(f'HIST DIFF {start} TO {target};'))
+
+    def restore(self):
+        node = self.change_grid.get_selected_node() if self.change_rows else None
+        suggested = ''
+        if node:
+            # A row chosen from the current revision gives a stable row identity.
+            suggested = node.get_string(1)
+        dialog = FieldsDialog('Satır geri yükleme - Hedef', [('row', 'Satır kimliği', suggested, None)])
+        if dialog.accepted():
+            self.preview('RESTORE', dialog.value('row'))
+
+    def preview(self, verb, row=''):
+        target = history_id(self.value('revision'))
+        session = self.backend.history_session()
+        if not session:
+            raise ValueError('Sunucu oturumu doğrulanamadı.')
+        selected_row = ' ROW ' + history_id(row) if verb == 'RESTORE' else ''
+        plan = self.backend.history_query(f'HIST {verb} {target}{selected_row} PREVIEW;', 'hist_revert_v1')
+        plan_id = history_id(plan.get('plan_id'))
+        if plan.get('target_revision') != target[1:-1]:
+            raise ValueError('Sunucu beklenmeyen bir revizyon için plan döndürdü.')
+        can_apply = capability_enabled(self.backend.capabilities, 'hist_apply_v1')
+        dialog = HistoryPlanDialog('Geri yükleme önizlemesi' if verb == 'RESTORE' else 'Geri alma önizlemesi', plan, can_apply)
+        if not dialog.accepted() or not can_apply or plan.get('conflicts') or not plan.get('changes'):
+            return
+        if self.backend.history_session() != session:
+            raise ValueError('Bağlantı değişti. Yeni oturumda tekrar önizleme alın.')
+        result = self.backend.history_query(f'HIST APPLY {plan_id};', 'hist_apply_v1')
+        self.show_json(result)
+        self.status.set_text('Plan uygulandı. Revizyon ağacını güncellemek için Yenile’ye basın.')
+
+
 class WorkspaceView(mforms.AppView):
-    names = ('Knowledge', 'Konuşmalar', 'Behavior', 'Yanıt şemaları', 'AI modelleri', 'SQL ve PL/SQL', 'Yetkiler ve onay', 'AI SQL')
+    names = ('Knowledge', 'Konuşmalar', 'Behavior', 'Yanıt şemaları', 'AI modelleri', 'SQL ve PL/SQL', 'Yetkiler ve onay', 'AI SQL', 'HIST - İşlem geçmişi')
 
     def __init__(self, editor, page=0):
         super().__init__(False, 'StarDataParadise çalışma alanı', 'sdp_workspace', False)
@@ -743,15 +978,20 @@ class WorkspaceView(mforms.AppView):
         sidebar = box(); sidebar.set_padding(8); sidebar.set_size(180, -1)
         self.tabs = mforms.newTabView(mforms.TabViewTabless)
         self.pages = [CatalogPage(self, kind) for kind in self.names[:4]]
-        self.pages += [ModelsPage(self), SqlPage(self), ApprovalPage(self), AiSqlPage(self)]
+        self.pages += [ModelsPage(self), SqlPage(self), ApprovalPage(self), AiSqlPage(self), HistoryPage(self)]
         for index, item in enumerate(self.pages):
             self.tabs.add_page(item, self.names[index])
-            sidebar.add(button(self.names[index], lambda index=index: self.select(index)), False, True)
+            sidebar.add(button(self.names[index], lambda index=index: self.select_from_sidebar(index)), False, True)
         layout.add(sidebar, False, True); layout.add(self.tabs, True, True); self.add(layout, True, True)
         self.on_close(self.close_workspace); self.select(page)
 
     def select(self, index):
         self.tabs.set_active_tab(index); self.set_title(self.names[index])
+
+    def select_from_sidebar(self, index):
+        self.select(index)
+        if isinstance(self.pages[index], HistoryPage):
+            self.pages[index].guard(self.pages[index].refresh)
 
     def open_ai_sql(self, schema, name, source=None):
         page = self.pages[7]; page.fields['schema'].set_value(schema); page.fields['conversation'].set_value(name)
@@ -778,7 +1018,7 @@ def open_workspace(editor, page=0):
 @ModuleInfo.export(grt.INT, grt.classes.db_query_Editor, grt.STRING, grt.STRING, grt.STRING)
 def openObject(editor, kind, schema, name):
     pages = {'knowledge': 0, 'conversation': 1, 'behavior': 2, 'response_schema': 3,
-             'model': 4, 'language': 5, 'approval': 6, 'ai_sql': 7}
+             'model': 4, 'language': 5, 'approval': 6, 'ai_sql': 7, 'history': 8}
     if kind not in pages:
         raise ValueError('Çalışma alanı türü geçersiz.')
     open_workspace(editor, pages[kind])
@@ -799,6 +1039,8 @@ def openObject(editor, kind, schema, name):
                 page.fields['name'].set_value(name)
                 page.show_json(page.backend.describe('AI modelleri', schema, name))
         page.guard(model_load)
+    elif kind == 'history':
+        page.guard(page.refresh)
     return 0
 
 
@@ -842,3 +1084,9 @@ def openModels(editor):
 @ModuleInfo.export(grt.INT, grt.classes.db_query_Editor)
 def openResponseSchemas(editor):
     return openObject(editor, 'response_schema', editor.defaultSchema or '', '')
+
+
+@ModuleInfo.plugin('sdp.workspace.history', caption='HIST - İşlem geçmişi', input=[wbinputs.currentSQLEditor()], accessibilityName='HIST - İşlem geçmişi')
+@ModuleInfo.export(grt.INT, grt.classes.db_query_Editor)
+def openHistory(editor):
+    return openObject(editor, 'history', editor.defaultSchema or '', '')

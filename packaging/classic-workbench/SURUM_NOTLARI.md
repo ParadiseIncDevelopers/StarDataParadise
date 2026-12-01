@@ -1,5 +1,13 @@
 # Classic sürüm notları
 
+## v0.4.0 - HIST çalışma alanı
+
+Sorgu geçmişinin yanındaki HIST düğmesi bağlı sunucunun revizyonlarını açar.
+Grafikten revizyon seçip satır farklarını inceleyebilir ve desteklenen geri
+alma veya geri yükleme işleminin planını açabilirsiniz. Uygulama, plan kimliği
+ve bağlı oturum doğrulanıp açık onay verildikten sonra çalışır. HIST için
+eşleşen Server sürümü 0.6.0'dır. Classic kaynak tabanı 8.0.47'dir.
+
 ## v0.3.1 - Yerel AI worker ve sağlayıcı kurulumu
 
 Stable sürüm; Classic kaynak tabanı 8.0.47 korunur. AI modellerinde OpenAI bağla,

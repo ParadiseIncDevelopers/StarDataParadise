@@ -95,9 +95,12 @@ def probe():
     for key in ('stored_knowledge_v1','ai_conversation_v1','behavior_v1','response_schema_v1',
                 'ai_models_v1','ai_action_v1','ai_role_acl_v1','short_sql_v1','ai_sync_v1'):
         backend.require(key)
-    assert capabilities['native_language']['hist'] is False
     assert capabilities['features']['jobs'] is False
-    assert len(view.pages)==8 and not any('HIST' in name for name in view.names)
+    assert len(view.pages)==9 and view.names[8]=='HIST - İşlem geçmişi'
+    if not capabilities['native_language']['hist']:
+        history = view.pages[8]
+        history.refresh()
+        assert not history.inspect_button.is_enabled() and not history.revert_button.is_enabled()
     progress('before_inactive_role_catalog')
     assert not backend.list_objects('Knowledge').rows,'Inactive assigned role leaked catalog access'
     progress('before_set_role')

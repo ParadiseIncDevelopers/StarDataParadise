@@ -129,6 +129,17 @@ namespace MySQL.GUI.Workbench
         outputViewButtons[outputIndex] = button;
         outputPageToolStrip.Items.Add(button);
       }
+      ToolStripButton histButton = new ToolStripButton("HIST - İşlem geçmişi");
+      histButton.Name = "workspace.output.hist";
+      histButton.AccessibleName = "HIST - İşlem geçmişi";
+      histButton.ToolTipText = "Sunucudaki değişikliklerin revizyon ağacını aç";
+      histButton.Padding = new Padding(8, 3, 8, 3);
+      histButton.Margin = new Padding(0, 0, 4, 0);
+      histButton.ImageScaling = ToolStripItemImageScaling.None;
+      if (outputViewButtons[1].Image != null)
+        histButton.Image = new Bitmap(outputViewButtons[1].Image);
+      histButton.Click += delegate { dbSqlEditorBE.open_sdp_workspace("history"); };
+      outputPageToolStrip.Items.Insert(outputPageToolStrip.Items.IndexOf(outputViewButtons[1]) + 1, histButton);
 
       TabText = dbSqlEditorBE.get_title();
 

@@ -2,7 +2,7 @@
 
 StarDataParadise için Windows x64 masaüstü SQL istemcisi. Bağlantı profillerini yönetebilir, sorgu ve betik çalıştırabilir, tablo verisini düzenleyebilir ve sunucunun sunduğu yönetim araçlarını kullanabilirsiniz.
 
-**Güncel yerel uygulama (0.3.1):** [StarDataParadise.exe](out/release/StarDataParadise-v0.3.1/StarDataParadise.exe). Masaüstündeki **StarDataParadise** kısayolu aynı EXE'yi açar. EXE, yanındaki DLL ve destek klasörleriyle birlikte tutulmalıdır. 22 Kasım 2026'da eski/tekrarlanan yerel EXE'ler temizlendi; önceki kabul belgelerindeki çıktı yolları tarihsel kayıttır.
+**Güncel yerel uygulama (0.4.0)** [StarDataParadise.exe](out/release/StarDataParadise-v0.4.0/StarDataParadise.exe). EXE, yanındaki DLL ve destek klasörleriyle birlikte tutulmalıdır. Önceki kabul belgelerindeki çıktı yolları tarihsel kayıttır.
 
 | Çalıştırmak istediğiniz istemci | Bağlantı | Başlangıç |
 | --- | --- | --- |
@@ -15,13 +15,15 @@ Classic Workbench 8.0.47 kaynaklarının tamamı [classic-workbench/](classic-wo
 
 ## Güncel kaynak sürümü
 
-**v0.3.1**, preview olmayan kararlı sürümdür. OpenAI/Claude anahtarı için hızlı
+**v0.4.0**, HIST çalışma alanını içeren kararlı sürümdür. **Sorgu geçmişi**
+yanındaki **HIST** düğmesinden kayıtlı revizyonları ve satır farklarını açın.
+Geri yükleme için önce planı inceleyin. OpenAI/Claude anahtarı için hızlı
 kurulum, bilgisayardan GGUF importu ve yerel worker durumu/başlatma eklenmiştir.
 AI kataloglarının aynı bağlantıda art arda okunması düzeltilmiştir. AI/Knowledge ekranları, kullanıcının
 OpenAI/Claude anahtarı veya kendi yerel LLM dosyası, ayrı AI SQL yürütme ekranı
 ve normal SQL/PLSQL için typed IntelliSense/hover bu sürümde birlikte bulunur.
-Modal işlem düğmeleri ortak koyu petrol yeşilini kullanır. HIST/Git ve yeni
-SQL JOB ekranları sonraki etaba ertelendi; tasarım görselleri korunur.
+Modal işlem düğmeleri ortak koyu petrol yeşilini kullanır. Yeni SQL JOB ekranları
+sonraki etaba ertelendi.
 [Ürün sürümü](release.json) · [Sürüm notları](packaging/classic-workbench/SURUM_NOTLARI.md)
 · [Önceki veri/DDL ekranlarının kabulü](packaging/classic-workbench/tasarim/sql-calisma-alani/VERI-SEMA-YONETIM.md)
 

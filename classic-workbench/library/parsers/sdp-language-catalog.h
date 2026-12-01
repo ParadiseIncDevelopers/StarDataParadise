@@ -2,13 +2,13 @@
 
 #include <algorithm>
 #include <cctype>
+#include <initializer_list>
 #include <string>
 #include <vector>
 
 namespace parsers {
 enum SdpLanguageFeature : unsigned {
-  SdpAiSql = 1, SdpSqlShort = 2,
-  // Bit 4 belonged to the deferred HIST family and remains unused.
+  SdpAiSql = 1, SdpSqlShort = 2, SdpHist = 4,
   SdpAiActions = 8, SdpAiRoleAcl = 16
 };
 
@@ -16,6 +16,10 @@ inline std::string sdpUpper(std::string text) {
   for (char &c : text) c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
   return text;
 }
+
+inline const std::initializer_list<const char *> sdpHistVerbs = {
+  "STATUS", "LOG", "LAST", "SHOW", "DIFF", "REVERT", "RESTORE", "APPLY"
+};
 
 struct SdpCompletionContext {
   std::vector<std::string> tokens; // Real lexer tokens, excluding strings/comments.
@@ -102,6 +106,21 @@ inline std::vector<std::string> sdpContextKeywords(const SdpCompletionContext &c
     const auto prefix = sdpUpper(context.prefix);
     for (const char *word : words) if (std::string(word).compare(0, prefix.size(), prefix) == 0) result.emplace_back(word);
   };
+  if (features & SdpHist) {
+    if (tokens.empty()) add({"HIST"});
+    if (first == "HIST" && tokens.size() == 1) add(sdpHistVerbs);
+    if (first == "HIST" && tokens.size() >= 2) {
+      const auto &verb = tokens[1];
+      if (verb == "LOG" && tokens.size() == 2) add({"LIMIT"});
+      if (expressionEnd && tokens.size() == 3) {
+        if (verb == "DIFF") add({"TO"});
+        if (verb == "RESTORE") add({"ROW"});
+        if (verb == "REVERT") add({"PREVIEW"});
+        if (verb == "APPLY") add({"MESSAGE"});
+      }
+      if (verb == "RESTORE" && tokens.size() == 5 && tokens[3] == "ROW" && expressionEnd) add({"PREVIEW"});
+    }
+  }
   if ((features&SdpAiSql) && (features&SdpAiActions)) {
     if (tokens.empty()) add({"PREPARE ACTION", "APPROVE ACTION", "DENY ACTION", "EXECUTE ACTION", "DESCRIBE ACTION", "REQUIRE APPROVAL", "EXECUTE AI TOOL CALL"});
     if (first == "EXECUTE" && tokens.size()==1) add({"AI TOOL CALL"});

@@ -1441,13 +1441,15 @@ grt::StringRef SqlEditorForm::do_connect(std::shared_ptr<SSHTunnel> tunnel, sql:
               "JSON_UNQUOTE(JSON_EXTRACT(STARDATAPARADISE_CAPABILITIES(),'$.native_language.ai_sql'))='true', "
               "JSON_UNQUOTE(JSON_EXTRACT(STARDATAPARADISE_CAPABILITIES(),'$.native_language.sql_short'))='true', "
               "JSON_UNQUOTE(JSON_EXTRACT(STARDATAPARADISE_CAPABILITIES(),'$.native_language.ai_action_v1'))='true', "
-              "JSON_UNQUOTE(JSON_EXTRACT(STARDATAPARADISE_CAPABILITIES(),'$.native_language.ai_role_acl_v1'))='true'"));
+              "JSON_UNQUOTE(JSON_EXTRACT(STARDATAPARADISE_CAPABILITIES(),'$.native_language.ai_role_acl_v1'))='true', "
+              "JSON_UNQUOTE(JSON_EXTRACT(STARDATAPARADISE_CAPABILITIES(),'$.native_language.hist'))='true'"));
             if (rs->next()) {
               sdpModelSyntax = rs->getInt(1) == 1;
               if (rs->getInt(2) == 1) sdpLanguageFeatures |= 1;
               if (rs->getInt(3) == 1) sdpLanguageFeatures |= 2;
               if (rs->getInt(4) == 1) sdpLanguageFeatures |= 8;
               if (rs->getInt(5) == 1) sdpLanguageFeatures |= 16;
+              if (rs->getInt(6) == 1) sdpLanguageFeatures |= 4;
             }
           } catch (const sql::SQLException &exc) {
             logDebug("Could not read StarDataParadise model SQL capability: %s\n", exc.what());

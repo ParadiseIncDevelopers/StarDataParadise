@@ -26,6 +26,47 @@ class Result:
 
 
 class WorkspaceContractTests(unittest.TestCase):
+    def test_history_graph_uses_actual_merge_parents_and_visible_lanes(self):
+        head, side, base, unknown = [letter * 32 for letter in 'abcd']
+        nodes = backend.revision_nodes([
+            dict(revision=head, parents=[side, base]),
+            dict(revision=side, parents=[unknown]),
+            dict(revision=base, parents=[]),
+        ])
+        self.assertEqual([item['lane'] for item in nodes], [0, 0, 1])
+        self.assertEqual(nodes[0]['parents'], [side, base])
+        self.assertEqual(nodes[1]['parents'], [unknown])
+        for invalid in [[dict(revision=head, parents=[head])],
+                        [dict(revision=base, parents=[]), dict(revision=head, parents=[base])],
+                        [dict(revision=head, parents=[]), dict(revision=head, parents=[])]]:
+            with self.assertRaises(ValueError):
+                backend.revision_nodes(invalid)
+
+    def test_history_diff_distinguishes_null_missing_zero_and_binary(self):
+        changes = [dict(schema='db', table='rows', row_id='a' * 32,
+            before={'unchanged': None, 'n': None, 'raw': {'value': None, 'hex': 'ff'}},
+            after={'unchanged': None, 'n': {'value': '0'}, 'new': {'value': ''}})]
+        values = {column: (before, after) for _, _, column, before, after in backend.history_fields(changes)}
+        self.assertEqual(values, {'n': ('NULL', '0'), 'raw': ('0xff', '—'), 'new': ('—', '')})
+
+    def test_history_snapshot_pins_main_connection_and_validates_ids(self):
+        head = 'a' * 32
+        calls = []
+        def query(sql):
+            calls.append(sql)
+            value = dict(head=head) if sql == 'HIST STATUS;' else dict(revisions=[dict(revision=head, sequence=1, parents=[])])
+            return Rows([(json.dumps(value),)], ['hist'])
+        work = backend.WorkspaceBackend(None)
+        work.capabilities = dict(features=dict(hist_v1=True))
+        work.main = SimpleNamespace(run_sql=query)
+        state, nodes = work.history_snapshot(25)
+        self.assertEqual(state['head'], nodes[0]['id'])
+        self.assertEqual(calls, ['HIST STATUS;', 'HIST LOG LIMIT 25;'])
+        self.assertEqual(backend.history_id(head.upper()), "'" + head + "'")
+        for bad in (True, None, '0', "'a'; DROP TABLE t"):
+            with self.assertRaises(ValueError):
+                backend.history_id(bad)
+
     def test_definition_editor_rejects_nul_before_native_c_string_truncation(self):
         with self.assertRaisesRegex(ValueError,'NUL'):
             backend.definition_text('Behavior',dict(definition='ilk\0ikinci'))

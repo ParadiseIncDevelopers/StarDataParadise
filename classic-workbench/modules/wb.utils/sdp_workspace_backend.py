@@ -86,6 +86,76 @@ def run_statement(verb, run_id=''):
     return verb + ' ' + ("'" + run_id.lower() + "'" if run_id else '@sdp_ai_last_run_id') + ';'
 
 
+def history_id(value):
+    if not isinstance(value, str) or not re.fullmatch(r'[0-9a-fA-F]{32}', value):
+        raise ValueError('HIST kimliği 32 onaltılık karakter olmalıdır.')
+    return "'" + value.lower() + "'"
+
+
+def revision_nodes(items):
+    """Project supplied ancestry and allocate lanes for each visible graph tip."""
+    nodes = []
+    identities = set()
+    for item in items:
+        revision = history_id(item['revision'])[1:-1]
+        parents = item.get('parents', [])
+        if revision in identities or not isinstance(parents, list) or len(parents) > 2:
+            raise ValueError('Sunucudan geçersiz revizyon ağacı alındı.')
+        parents = [history_id(parent)[1:-1] for parent in parents]
+        if revision in parents or len(parents) != len(set(parents)):
+            raise ValueError('Sunucudan geçersiz revizyon bağlantısı alındı.')
+        identities.add(revision)
+        nodes.append(dict(id=revision, parents=parents, raw=item))
+
+    # Defer a parent on the current lane. Merge parents open separate lanes;
+    # a lane becomes available again when its visible ancestry ends.
+    lanes = []
+    previous = set()
+    for node in nodes:
+        revision = node['id']
+        if revision not in lanes:
+            if None not in lanes:
+                lanes.append(None)
+            lanes[lanes.index(None)] = revision
+        lane = lanes.index(revision)
+        node['lane'] = lane
+        lanes[lane] = None
+        previous.add(revision)
+        for parent in node['parents']:
+            if parent in previous:
+                raise ValueError('Revizyonlar, ebeveynleri takip edecek sırada olmalıdır.')
+            if parent in identities and parent not in lanes:
+                if None not in lanes:
+                    lanes.append(None)
+                lanes[lanes.index(None)] = parent
+    return nodes
+
+
+def history_fields(changes, before_key='before', after_key='after'):
+    """Typed field values for the revision, diff and immutable-plan views."""
+    def display(value):
+        if value is None:
+            return 'NULL'
+        if isinstance(value, dict) and 'value' in value:
+            if value['value'] is None and value.get('hex'):
+                return '0x' + str(value['hex'])
+            return str(value['value']) if value['value'] is not None else 'NULL'
+        return json.dumps(value, ensure_ascii=False, default=str)
+
+    rows = []
+    for change in changes:
+        target = '.'.join(str(change[name]) for name in ('schema', 'table') if change.get(name))
+        target = target or str(change.get('object_id', ''))
+        before, after = change.get(before_key) or {}, change.get(after_key) or {}
+        for column in dict.fromkeys((*before.keys(), *after.keys())):
+            if column in before and column in after and before[column] == after[column]:
+                continue
+            rows.append((target, str(change.get('row_id', '')), column,
+                         display(before[column]) if column in before else '—',
+                         display(after[column]) if column in after else '—'))
+    return rows
+
+
 
 
 def scalar_sql(value):
@@ -543,6 +613,23 @@ class WorkspaceBackend:
         _, singular, capability = CATALOGS[kind]
         self.require(capability)
         return document(self.read.run_sql('DESCRIBE %s %s;' % (singular, qualified(schema, name))))
+
+    def history_query(self, source, capability='hist_v1'):
+        self.require(capability)
+        # Revision scope, identity, and an apply plan belong to the editor's
+        # main session. Never substitute the auxiliary management session.
+        return document(self.main.run_sql(source), 'hist')
+
+    def history_snapshot(self, limit=100):
+        if type(limit) is not int or limit not in (25, 100, 250):
+            raise ValueError('HIST için 25, 100 veya 250 kayıt seçin.')
+        status = self.history_query('HIST STATUS;')
+        log = self.history_query(f'HIST LOG LIMIT {limit};')
+        items = sorted(log['revisions'], key=lambda item: int(item['sequence']), reverse=True)
+        return status, revision_nodes(items)
+
+    def history_session(self):
+        return self.main.run_sql('SELECT @@server_uuid, CONNECTION_ID(), STARDATAPARADISE_ACTOR();').fetch_one()
 
 
     def open_sql(self, source):

@@ -1,13 +1,13 @@
 # Klasik StarDataParadise Workbench
 
-**Güncel yerel EXE:** [StarDataParadise 0.3.1](../../out/release/StarDataParadise-v0.3.1/StarDataParadise.exe). Masaüstündeki **StarDataParadise** kısayolu aynı uygulamayı açar. 22 Kasım 2026 temizliğinde diğer yerel EXE kopyaları silindi; aşağıdaki eski kabul/derleme çıktı yolları tarihsel kayıttır. Çalıştırmak için güncel EXE'yi ve yanındaki bütün çalışma zamanı dosyalarını birlikte tutun.
+**Güncel yerel EXE** [StarDataParadise 0.4.0](../../out/release/StarDataParadise-v0.4.0/StarDataParadise.exe). Çalıştırmak için EXE'yi ve yanındaki çalışma zamanı dosyalarını birlikte tutun. Aşağıdaki eski kabul ve derleme çıktı yolları tarihsel kayıttır.
 
-Güncel ürün sürümü **0.3.1**, kanal **stable** olur; Classic kaynak tabanı
+Güncel ürün sürümü **0.4.0**, kanal **stable** olur; Classic kaynak tabanı
 8.0.47 olarak korunur. AI/Knowledge ve normal SQL/PLSQL ekranları, typed
 IntelliSense/hover ve ayrı AI SQL yürütme akışı bu sürümün kapsamıdır.
 HIST/Git ve yeni SQL JOB ekranları sonraki etaba ertelendi. Tasarım görselleri
 gelecekteki çalışma için korunur. [Sürüm bilgisi](../../release.json) ·
-[Kararlı Windows portable paket](https://github.com/ParadiseIncDevelopers/StarDataParadise/releases/tag/v0.3.1).
+[Kararlı Windows portable paket](https://github.com/ParadiseIncDevelopers/StarDataParadise/releases/tag/v0.4.0).
 
 Tam Classic kaynak ağacı [classic-workbench/](../../classic-workbench/) altında master dalında yayımlanır. Bu klasör upstream kaynakları, StarDataParadise değişikliklerini, ikonları ve lisans bildirimlerini birlikte içerir. İlk tam kaynak yayını yerel `out/mysql-workbench-native-src` ağacının master commit'inden alınmıştır; güncel ürün kaynağı `classic-workbench/` altında sürümlenir. Aşağıdaki yama akışı da aynı 8.0.47 tabanından kaynak hazırlamak için kullanılabilir.
 

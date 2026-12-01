@@ -23,12 +23,12 @@ def run():
         import grt
         assert hasattr(grt.modules, 'SdpWorkspace'), 'Packaged GRT plugin was not discovered'
     from sdp_tools_backend import Rows
-    editor = SimpleNamespace(defaultSchema='fixture', connection=SimpleNamespace(name='İzole native kabul', parameterValues={}))
+    editor = SimpleNamespace(defaultSchema='fixture', connection=SimpleNamespace(
+        name='İzole native kabul', parameterValues={'hostName': 'fixture.invalid', 'useSSL': 0}))
     view = workspace.WorkspaceView(editor)
-    assert len(view.pages) == 8
-    assert all('HIST' not in name and 'JOB' not in name for name in view.names)
-    assert not hasattr(workspace, 'HistoryPage')
-    assert 'openHistory' not in [item[0] for item in workspace.ModuleInfo.functions]
+    assert len(view.pages) == 9 and view.names[8] == 'HIST - İşlem geçmişi'
+    assert all('JOB' not in name for name in view.names)
+    assert 'openHistory' in [item[0] for item in workspace.ModuleInfo.functions]
     for index in range(len(view.pages)):
         view.select(index)
     knowledge = view.pages[0]
@@ -114,9 +114,25 @@ def run():
         raise AssertionError('Action button accepted an invalidated preview')
     assert len(drafts) == count
     assert approval.action_document is None
-    # Exercise both active native Cairo paint paths offscreen.
+    # Exercise all native Cairo paint paths offscreen and check the plan window.
     from workbench.graphics.cairo_utils import Context, ImageSurface
-    for graph in [knowledge.dependencies, knowledge.versions]:
+    from sdp_workspace_backend import revision_nodes
+    history = view.pages[8]
+    head, branch, base = 'd' * 32, 'b' * 32, 'a' * 32
+    history.nodes = revision_nodes([
+        dict(revision=head, parents=[branch, base], kind='merge', branch='main'),
+        dict(revision=branch, parents=[base], kind='commit', branch='fixture'),
+        dict(revision=base, parents=[], kind='commit', branch='main'),
+    ])
+    history.graph.update(history.nodes, head)
+    history.graph.mouse_click(0, 25, 100)
+    assert history.value('revision') == branch
+    plan = dict(plan_id='c' * 32, target_revision=branch, changes=[dict(row_id='e' * 32, schema='fixture', table='rows',
+        expected={'n': {'value': '20'}}, desired={'n': {'value': '10'}})], conflicts=[])
+    assert workspace.HistoryPlanDialog('Fixture - Geri alma', plan, True).apply.is_enabled()
+    plan['conflicts'] = [dict(reason='later write')]
+    assert not workspace.HistoryPlanDialog('Fixture - Çakışma', plan, True).apply.is_enabled()
+    for graph in [knowledge.dependencies, knowledge.versions, history.graph]:
         surface = ImageSurface(width=1000, height=400); context = Context(surface)
         graph.repaint(context.cr, 0, 0, 1000, 400)
     return dict(ok=True, native_pages=list(view.names), plugins=[item[0] for item in workspace.ModuleInfo.functions],
@@ -124,7 +140,7 @@ def run():
                 packaged_discovery='PASS' if PACKAGED else 'NOT_RUN (source import)',
                 provider_form_actions='PASS (native controls; metadata actor fixture)', worker_access='NOT_VERIFIED (no live worker credential)',
                 action_form_actions='PASS (main-session metadata fixture; immutable inspected ID; invalidation)',
-                deferred_surfaces_absent='PASS (no HIST/remote/SQL JOB page or HIST plugin)',
+                history_graph_and_conflict_plan='PASS (native offscreen graph, selected lane and immutable plan UI; synthetic metadata)',
                 network_used=False, credentials_written=False, server_writes=False)
 
 

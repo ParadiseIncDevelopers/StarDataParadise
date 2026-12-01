@@ -151,8 +151,13 @@ int main() {
     expect(!authoritative("GRANT SELECT ON model TO role",SdpAiSql|SdpAiRoleAcl),"ordinary model table or role account changed validation");
     expect(!candidate("CREATE TABLE kn^", SdpAiSql, "KNOWLEDGE"), "AI keyword leaked into object identifier");
     expect(!candidate("HIST ^", SdpSqlShort, "DIFF"), "HIST family leaked under SQL-only capability");
-    expect(!candidate("HIST ^", 7, "REMOTE"), "deferred HIST leaked with older capability flags");
-    expect(!authoritative("HIST STATUS", 7), "deferred HIST bypassed ordinary validation");
+    expect(!candidate("HIST ^", SdpHist, "REMOTE"), "unsupported remote command was suggested");
+    expect(candidate("HIST ^", SdpHist, "DIFF"), "HIST revision diff completion");
+    expect(candidate("HIST REV^", SdpHist, "REVERT"), "HIST command prefix completion");
+    expect(candidate("HIST DIFF '0' ^", SdpHist, "TO"), "HIST diff target completion");
+    expect(candidate("HIST RESTORE @target ROW @row ^", SdpHist, "PREVIEW"), "HIST restore plan completion");
+    expect(authoritative("HIST STATUS", SdpHist), "enabled HIST must use server validation");
+    expect(!authoritative("HIST INVALID", SdpHist), "unrecognized SQL must keep local validation");
     expect(!candidate("SET ENQUEUE JOB ^", 7, "BACKOFF"), "deferred SQL JOB completion leaked");
     {
       ANTLRInputStream input("HIST HISTORY HISTOGRAM");MySQLLexer lexer(&input);lexer.serverVersion=261000;
@@ -236,7 +241,7 @@ int main() {
 #undef SDP_WORD
     };
     expect(std::find(keywords.begin(), keywords.end(), "KNOWLEDGE") != keywords.end(), "AI syntax color set");
-    expect(std::find(keywords.begin(), keywords.end(), "HIST") == keywords.end(), "deferred HIST syntax color removed");
+    expect(std::find(keywords.begin(), keywords.end(), "HIST") != keywords.end(), "HIST syntax color is available");
     expect(std::find(keywords.begin(), keywords.end(), "COMPACT") == keywords.end(), "invented COMPACT keyword");
     std::cout << "PASS actual editor lexer/completion: " << checks << " capability/context/column/quote/UTF8/color checks\n";
     return 0;

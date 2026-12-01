@@ -81,6 +81,8 @@ inline bool sdpUsesServerValidation(const SdpCompletionContext &context, unsigne
   auto has = [&](const char *word) { return std::find(tokens.begin(), tokens.end(), word) != tokens.end(); };
   const auto &first = tokens.front();
   const auto second = tokens.size() > 1 ? tokens[1] : "";
+  if ((features & SdpHist) && first == "HIST" &&
+      std::find(sdpHistVerbs.begin(), sdpHistVerbs.end(), second) != sdpHistVerbs.end()) return true;
   if (features & SdpSqlShort) {
     if (first == "FROM" || has("|>") || (first == "SHOW" && second == "EXPANDED")) return true;
     // The bundled MySQL grammar has a FULL token but no FULL JOIN planner.

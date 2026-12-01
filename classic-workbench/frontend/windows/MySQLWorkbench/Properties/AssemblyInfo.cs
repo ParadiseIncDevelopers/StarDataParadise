@@ -9,7 +9,7 @@ using MySQL.GUI.Workbench;
 [assembly: AssemblyTitle("StarDataParadise")]
 [assembly: AssemblyDescription("StarDataParadise Workbench")]
 [assembly: AssemblyConfiguration("stable")]
-[assembly: AssemblyInformationalVersion("0.3.1")]
+[assembly: AssemblyInformationalVersion("0.4.0")]
 [assembly: AssemblyCompany("Oracle Corporation")]
 [assembly: AssemblyProduct("StarDataParadise")]
 [assembly: AssemblyCopyright("Copyright © 2006, 2026, Oracle and/or its affiliates.")]

@@ -58,7 +58,7 @@ python -B packaging/classic-workbench/tests/workspace_live_acceptance.py --runti
 ```
 
 Her koşu kendi TLS sunucusunu, hesaplarını, şemasını ve Workbench profilini açar.
-İlk komut gerçek bağlantının capability'leriyle sekiz sayfayı, Knowledge diyagramı/
+İlk komut gerçek bağlantının capability'leriyle AI/SQL sayfalarını, Knowledge diyagramı/
 timeline'ını, ana oturum rolünü, Action önizlemesini ve ayrı AI SQL ekranını sınar.
 Provider çağrısı veya Credential Manager yazımı yapmaz; business satırı değişmemelidir.
 
@@ -74,3 +74,17 @@ temizliğini ve normal GUI kapanışının sınanmadığını ayrı kaydeder. Ha
 ve sonuç öncesi süreç çökmesi başarısızdır. Progress, SQL/session izi ve native loglar
 hata veya timeout durumunda da korunur. Kullanıcı profilleri ve mevcut sunuculara
 bağlanılmaz.
+
+## Native HIST çalışma alanı
+
+```powershell
+python -B packaging/classic-workbench/tests/workspace_hist_acceptance.py --runtime <Workbench-paket-dizini> --mysqld <HIST-mysqld.exe> --basedir <Server-paket-dizini> --output out/hist-release/workbench-hist.json
+```
+
+Kabul geçici bir TLS sunucusu ve ayrı Workbench profili açar. Kayıtlı bağlantı
+portuna dokunmaz. HIST düğmesinin çağırdığı gerçek GRT girişinden sayfayı açar,
+revizyonun ebeveynini ve değişen sütun değerlerini karşılaştırır. Geri alma ve
+satır yükleme penceresindeki onay testte verilir. Planlar Workbench'in aynı
+ana bağlantısında sunucuya uygulanır ve son satır bağımsız CLI ile de okunur.
+`workspace_gui_probe.py` ayrıca yerel Cairo ağacını ve çakışma halinde pasif
+uygulama düğmesini, hazırlanmış metadata ile, sunucuya yazmadan sınar.
